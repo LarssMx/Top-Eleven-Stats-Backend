@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class UserController extends Controller
+{
+    
+    // Listar usuarios
+    public function index()
+    {
+        //
+        return User::all();
+    }
+
+     // Crear usuario
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'email'     => 'required|string|email|unique:users,email',
+            'password'  => 'required|string|min:4',
+        ]);
+
+        $user = User::create([
+            'full_name' => $validated['full_name'],
+            'email'     => $validated['email'],
+            'password'  => Hash::make($validated['password']),
+        ]);
+
+        // Ocultar el campo password
+        $user->makeHidden('password');
+
+        return response()->json([
+            'code'    => 201,
+            'message' => 'El usuario se creó de manera correcta',
+            'data'    => $user,
+        ], 201);
+    }
+
+    // Mostrar un usuario
+    public function show($id)
+    {
+        $user = User::findOrFail($id);
+        $user->makeHidden('password');
+        return $user;
+    }
+
+    // Actualizar usuario
+    public function update(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+
+        $validated = $request->validate([
+            'full_name' => 'sometimes|string|max:255',
+            'email'     => 'sometimes|string|email|unique:users,email,' . $id,
+            'password'  => 'sometimes|string|min:4',
+        ]);
+
+        if (isset($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($validated);
+
+        // Ocultar el campo password
+        $user->makeHidden('password');
+
+        return response()->json($user, 200);
+    }
+
+    // Eliminar usuario
+    public function destroy($id)
+    {
+        $user = User::findOrFail($id);
+        $user->delete();
+
+        return response()->json(null, 204);
+    }
+}
