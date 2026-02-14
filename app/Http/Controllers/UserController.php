@@ -80,4 +80,35 @@ class UserController extends Controller
 
         return response()->json(null, 204);
     }
+
+    // Iniciar sesión
+    public function login(Request $request)
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'password' => 'required|string',
+        ]);
+
+        $user = User::where('email', $validated['email'])->first();
+
+        if (!$user || !Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'code' => 401,
+                'message' => 'Credenciales inválidas',
+            ], 401);
+        }
+
+        // Generar token
+        $token = $user->createToken('API Token')->plainTextToken;
+
+        // Ocultar el campo password
+        $user->makeHidden('password');
+
+        return response()->json([
+            'code' => 200,
+            'message' => 'Inicio de sesión exitoso',
+            'data' => $user,
+            'token' => $token,
+        ], 200);
+    }
 }
