@@ -8,37 +8,42 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
-    
+
     // Listar usuarios
     public function index()
     {
         //
-        return User::all();
+        $user = User::all();
+        return response()->json($user);
     }
 
-     // Crear usuario
+    // Crear usuario
     public function store(Request $request)
     {
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
-            'email'     => 'required|string|email|unique:users,email',
-            'password'  => 'required|string|min:4',
+            'email' => 'required|string|email|unique:users,email',
+            'password' => 'required|string|min:4',
+            'nickname' => 'nullable|string|max:255',
+            'country_id' => 'nullable|integer|exists:countries,id',
         ]);
 
         $user = User::create([
             'full_name' => $validated['full_name'],
-            'email'     => $validated['email'],
-            'password'  => Hash::make($validated['password']),
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'nickname' => $validated['nickname'] ?? null,
+            'country' => $validated['country'] ?? null,
         ]);
 
         // Ocultar el campo password
         $user->makeHidden('password');
 
         return response()->json([
-            'code'    => 201,
+            'code' => 200,
             'message' => 'El usuario se creó de manera correcta',
-            'data'    => $user,
-        ], 201);
+            'data' => $user,
+        ], 200);
     }
 
     // Mostrar un usuario
@@ -46,7 +51,7 @@ class UserController extends Controller
     {
         $user = User::findOrFail($id);
         $user->makeHidden('password');
-        return $user;
+        return response()->json($user);
     }
 
     // Actualizar usuario
@@ -56,8 +61,10 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'full_name' => 'sometimes|string|max:255',
-            'email'     => 'sometimes|string|email|unique:users,email,' . $id,
-            'password'  => 'sometimes|string|min:4',
+            'nickname' => 'sometimes|string|max:255',
+            'country_id' => 'sometimes|nullable|integer|exists:countries,id',
+            'email' => 'sometimes|string|email|unique:users,email,' . $id,
+            'password' => 'sometimes|string|min:4',
         ]);
 
         if (isset($validated['password'])) {
@@ -69,16 +76,29 @@ class UserController extends Controller
         // Ocultar el campo password
         $user->makeHidden('password');
 
-        return response()->json($user, 200);
+        return response()->json([
+            'code' => 200,
+            'message' => 'El usuario se actualizó de manera correcta',
+            'data' => $user,
+        ], 200);
     }
 
     // Eliminar usuario
     public function destroy($id)
     {
         $user = User::findOrFail($id);
-        $user->delete();
-
-        return response()->json(null, 204);
+        if ($user) {
+            $user->delete();
+            return response()->json([
+                'code' => 200,
+                'message' => 'El usuario se eliminó de manera correcta',
+            ], 200);
+        } else {
+            return response()->json([
+                'code' => 404,
+                'message' => 'Usuario no encontrado',
+            ], 404);
+        }
     }
 
     // Iniciar sesión
@@ -107,7 +127,7 @@ class UserController extends Controller
         return response()->json([
             'code' => 200,
             'message' => 'Inicio de sesión exitoso',
-            'data' => $user,
+            'session' => $user,
             'token' => $token,
         ], 200);
     }
